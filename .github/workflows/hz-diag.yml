@@ -1,0 +1,24 @@
+name: HZ diag
+
+on:
+  workflow_dispatch:
+
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: clone and defconfig
+        run: |
+          git clone -q --depth 1 -b oneplus/sm8150_s_12.1_op7pro https://github.com/OnePlusOSS/android_kernel_oneplus_sm8150 k
+          cd k
+          make -s O=out ARCH=arm64 vendor/sm8150-perf_defconfig 2>&1 | tail -2
+          echo "== .config HZ lines =="
+          grep -n "HZ" out/.config | head -30
+          echo "== Kconfig.hz? =="
+          ls kernel/time/ | head -30
+          grep -rn "config HZ" --include=Kconfig* . | head -10
+          echo "== auto.conf =="
+          grep -n "HZ" out/include/config/auto.conf 2>/dev/null | head
+          echo "== Makefile include auto.conf =="
+          grep -n "auto.conf" Makefile | head -10
