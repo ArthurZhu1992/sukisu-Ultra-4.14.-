@@ -178,6 +178,11 @@ build_kernel() {
 	make -j"$(nproc --all)" CC=clang $args "${KERNEL_CONFIG}" \
 		|| die "defconfig generation failed"
 
+	info "diag2: OUT=$OUT"
+	info "diag2: lsout => $(ls -la "$OUT" 2>&1 | head -6 | tr '\n' '|')"
+	info "diag2: config? => $(test -f "$OUT/.config" && echo YES || echo NO)"
+	info "diag2: configlines => $(wc -l < "$OUT/.config" 2>&1)"
+	info "diag2: HZall => $(grep -i hz "$OUT/.config" 2>&1 | head -10 | tr '\n' '|')"
 	info "diag: .config HZ => $(grep -E '^CONFIG_HZ' "$OUT/.config" 2>/dev/null | tr '\n' ' ' || true)"
 	info "diag: auto.conf HZ => $(grep -E '^CONFIG_HZ' "$OUT/include/config/auto.conf" 2>/dev/null | tr '\n' ' ' || true)"
 	info "diag: auto.conf exists => $(ls -la "$OUT/include/config/auto.conf" 2>/dev/null || echo NO_AUTO_CONF)"
