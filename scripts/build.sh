@@ -48,6 +48,9 @@ for dirpath, _, files in os.walk(root):
             m = pat.match(ln)
             if m:
                 tgt = m.group(2).strip().strip('"')
+                if '$' in tgt:
+                    out.append(ln)
+                    continue
                 if not os.path.exists(os.path.join(root, tgt)) and \
                    not os.path.exists(os.path.join(dirpath, tgt)):
                     out.append('# [oss-missing] ' + ln)
