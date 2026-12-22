@@ -201,7 +201,7 @@ jobs:
           WD=$!
           trap 'kill $WD 2>/dev/null || true' EXIT
           set -o pipefail
-          timeout --signal=TERM -k 10 3600 stdbuf -oL -eL bash scripts/build.sh all 2>&1 | tee /tmp/build.log
+          timeout --signal=TERM -k 10 300 stdbuf -oL -eL bash scripts/build.sh all 2>&1 | tee /tmp/build.log
 
       - name: Package artifacts
         run: bash scripts/package.sh all
