@@ -31,7 +31,7 @@ prepare_defconfig() {
 	python3 - "$KERNEL_DIR" <<'PYFIX'
 import os, re, sys, glob
 root = sys.argv[1]
-pat = re.compile(r'^(\s*)source\s+(\S+)')
+pat = re.compile(r'^(\s*)source\s+("[^"]+"|\S+)\s*(#.*)?$')
 fixed = 0
 for dirpath, _, files in os.walk(root):
     for fn in files:
