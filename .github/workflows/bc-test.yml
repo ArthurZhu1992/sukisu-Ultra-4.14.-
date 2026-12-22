@@ -1,0 +1,23 @@
+name: BC test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - name: test timeconst.bc with bc
+        run: |
+          curl -sS -o t.bc https://raw.githubusercontent.com/OnePlusOSS/android_kernel_oneplus_sm8150/oneplus/sm8150_s_12.1_op7pro/kernel/time/timeconst.bc
+          bc --version | head -2
+          echo "=== HZ=100 ==="
+          echo 100 | timeout 10 bc -q t.bc | head -3; echo "rc=$?"
+          echo "=== HZ=250 ==="
+          echo 250 | timeout 10 bc -q t.bc | head -3; echo "rc=$?"
+          echo "=== HZ=300 ==="
+          echo 300 | timeout 10 bc -q t.bc | head -3; echo "rc=$?"
+          echo "=== HZ=1000 ==="
+          echo 1000 | timeout 10 bc -q t.bc | head -3; echo "rc=$?"
+          echo "=== empty ==="
+          echo | timeout 10 bc -q t.bc | head -3; echo "rc=$?"
