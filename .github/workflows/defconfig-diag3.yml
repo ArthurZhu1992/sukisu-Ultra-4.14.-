@@ -1,0 +1,55 @@
+name: defconfig diag3
+
+on:
+  workflow_dispatch:
+
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: clone + pyfix + defconfig verbose
+        run: |
+          git clone -q --depth 1 -b oneplus/sm8150_s_12.1_op7pro https://github.com/OnePlusOSS/android_kernel_oneplus_sm8150 k
+          cd k
+          python3 - . <<'PY'
+          import os, re, sys
+          root = sys.argv[1]
+          pat = re.compile(r'^(\s*)source\s+(\S+)')
+          fixed = 0
+          for dirpath, _, files in os.walk(root):
+              for fn in files:
+                  if not fn.startswith('Kconfig'):
+                      continue
+                  path = os.path.join(dirpath, fn)
+                  try:
+                      with open(path, 'r', encoding='utf-8', errors='replace') as f:
+                          lines = f.readlines()
+                  except OSError:
+                      continue
+                  out, changed = [], False
+                  for ln in lines:
+                      m = pat.match(ln)
+                      if m:
+                          tgt = m.group(2).strip().strip('"')
+                          if not os.path.exists(os.path.join(root, tgt)) and \
+                             not os.path.exists(os.path.join(dirpath, tgt)):
+                              out.append('# [oss-missing] ' + ln)
+                              changed = True
+                              continue
+                      out.append(ln)
+                  if changed:
+                      with open(path, 'w', encoding='utf-8', errors='replace') as f:
+                          f.writelines(out)
+                      fixed += 1
+          print(f"[*] oss-missing Kconfig sources commented in {fixed} file(s)")
+          PY
+          echo "== run defconfig =="
+          make O=out ARCH=arm64 vendor/sm8150-perf_defconfig 2>&1 | tail -40
+          echo "== .config =="
+          wc -l out/.config
+          head -40 out/.config
+          echo "== try conf directly =="
+          ./scripts/kconfig/conf --defconfig=arch/arm64/configs/vendor/sm8150-perf_defconfig Kconfig 2>&1 | tail -20
+          echo "== Kconfig head =="
+          head -20 Kconfig
