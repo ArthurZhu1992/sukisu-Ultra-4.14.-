@@ -178,6 +178,9 @@ build_kernel() {
 	make -j"$(nproc --all)" CC=clang $args "${KERNEL_CONFIG}" \
 		|| die "defconfig generation failed"
 
+	info "diag: .config HZ => $(grep -E '^CONFIG_HZ' "$OUT/.config" 2>/dev/null | tr '\n' ' ' || true)"
+	info "diag: auto.conf HZ => $(grep -E '^CONFIG_HZ' "$OUT/include/config/auto.conf" 2>/dev/null | tr '\n' ' ' || true)"
+	info "diag: auto.conf exists => $(ls -la "$OUT/include/config/auto.conf" 2>/dev/null || echo NO_AUTO_CONF)"
 	info "make ${args}"
 	# shellcheck disable=SC2086
 	make -j"$(nproc --all)" CC="$cc" $args \
