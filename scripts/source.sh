@@ -19,6 +19,19 @@ retry 3 git clone -q --recursive --depth=1 \
 	-b "$KERNEL_SOURCE_BRANCH" "$KERNEL_SOURCE" "$KERNEL_DIR" \
 	|| die "failed to clone ${KERNEL_SOURCE}"
 
+# OnePlus OSS 内核树里许多符号链接指向 vendor/oplus/**（闭源，不在 kernel 仓库里）。
+# 另有配套仓库提供这份 vendor 树；没有它 modbuiltin 会在 arch/arm64/kernel/rootguard 等处失败。
+if [ -n "${KERNEL_VENDOR_SOURCE:-}" ] && [ "${KERNEL_VENDOR_SOURCE:-}" != "none" ]; then
+	info "cloning vendor tree ${KERNEL_VENDOR_SOURCE} @ ${KERNEL_SOURCE_BRANCH}"
+	rm -rf "${WORKSPACE}/vendor_tmp"
+	retry 3 git clone -q --depth=1 -b "${KERNEL_SOURCE_BRANCH}" "${KERNEL_VENDOR_SOURCE}" "${WORKSPACE}/vendor_tmp" \
+		|| die "failed to clone ${KERNEL_VENDOR_SOURCE}"
+	mkdir -p "${KERNEL_DIR}/vendor"
+	cp -a "${WORKSPACE}/vendor_tmp/vendor/." "${KERNEL_DIR}/vendor/"
+	rm -rf "${WORKSPACE}/vendor_tmp"
+	ok "vendor tree merged into ${KERNEL_DIR}/vendor"
+fi
+
 # KernelSU forks compute their version from the commit count, and several
 # read it straight out of the enclosing git repo. A depth-1 clone reports 1
 # commit, which produces a nonsense version. Unshallow just enough to count.
