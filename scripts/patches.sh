@@ -428,6 +428,13 @@ if call not in text:
     text = before + body
 reboot.write_text(text)
 PY
+	# The SukiSU 4.14 hook patch inserts can_umount() (it calls may_mount()) at a
+	# point above may_mount()'s definition in this Oplus tree -> implicit decl.
+	local ns="${KERNEL_DIR}/fs/namespace.c"
+	if grep -q '^static int can_umount' "$ns" && ! grep -q '^static inline bool may_mount(void);' "$ns"; then
+		sed -i '0,/^static int can_umount/s//static inline bool may_mount(void);\nstatic int can_umount/' "$ns"
+		ok "inserted may_mount() forward declaration in fs/namespace.c"
+	fi
 	ok "SukiSU Linux 4.14 compatibility fixes applied"
 	endgroup
 }
