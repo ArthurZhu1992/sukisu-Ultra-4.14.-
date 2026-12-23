@@ -28,6 +28,7 @@ declare -A DEFAULTS=(
 	[KERNEL_IMAGE_NAME]="Image.gz-dtb"
 	[ARCH]="arm64"
 	[KERNEL_NAME]=""
+	[KERNEL_VENDOR_SOURCE]=""
 	[ADD_LOCALVERSION_TO_FILENAME]="false"
 	[EXTRA_CMDS]=""
 	[CUSTOM_CMDS]=""
