@@ -26,8 +26,9 @@ if [ -n "${KERNEL_VENDOR_SOURCE:-}" ] && [ "${KERNEL_VENDOR_SOURCE:-}" != "none"
 	rm -rf "${WORKSPACE}/vendor_tmp"
 	retry 3 git clone -q --depth=1 -b "${KERNEL_SOURCE_BRANCH}" "${KERNEL_VENDOR_SOURCE}" "${WORKSPACE}/vendor_tmp" \
 		|| die "failed to clone ${KERNEL_VENDOR_SOURCE}"
-	mkdir -p "${KERNEL_DIR}/vendor"
-	cp -a "${WORKSPACE}/vendor_tmp/vendor/." "${KERNEL_DIR}/vendor/"
+	VENDOR_DEST="$(cd "${KERNEL_DIR}/arch/arm64/kernel" && cd ../../../../../ && pwd)/vendor"
+	mkdir -p "${VENDOR_DEST}"
+	cp -a "${WORKSPACE}/vendor_tmp/vendor/." "${VENDOR_DEST}/"
 	rm -rf "${WORKSPACE}/vendor_tmp"
 	ok "vendor tree merged into ${KERNEL_DIR}/vendor"
 fi
