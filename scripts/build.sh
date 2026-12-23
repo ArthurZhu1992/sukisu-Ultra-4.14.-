@@ -105,6 +105,8 @@ PYFIX
 	fi
 
 	is_true "${DISABLE_CC_WERROR:-false}" && kconf_disable "$DEFCONFIG_PATH" CONFIG_CC_WERROR
+	# Oplus vendor-only feature: arch/arm64/kernel/rootguard is a dangling symlink into the closed vendor tree
+	kconf_disable "$DEFCONFIG_PATH" CONFIG_OPLUS_SECURE_GUARD
 
 	# Free-form extras: one CONFIG_x=y per line, or space separated.
 	if [ -n "${EXTRA_DEFCONFIG:-}" ]; then
