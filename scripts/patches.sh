@@ -435,6 +435,26 @@ PY
 		sed -i '0,/^static int can_umount/s//static inline bool may_mount(void);\nstatic int can_umount/' "$ns"
 		ok "inserted may_mount() forward declaration in fs/namespace.c"
 	fi
+	# The Oplus camera tree builds with -DOP_8150_ADAPT, which makes its
+	# uapi/media/cam_defs.h include only cam_defs_op.h and drop struct
+	# cam_dump_req_cmd. cam_context.h then implicitly declares the tag twice
+	# (-Wvisibility) and cam_context.c's dump_dev definition conflicts with
+	# the header prototype. Include cam_defs.h for the non-OEM definition and
+	# forward-declare the tag for the OEM branch: camera code only passes
+	# pointers to it, so no layout is needed here.
+	local cam_ctx="${KERNEL_DIR}/drivers/media/platform/msm/camera/cam_core/cam_context.h"
+	if [ -f "$cam_ctx" ]; then
+		if ! grep -q 'uapi/media/cam_defs.h' "$cam_ctx"; then
+			sed -i '0,/#include "cam_hw_mgr_intf.h"/s//#include "cam_hw_mgr_intf.h"\n#include <uapi\/media\/cam_defs.h>/' "$cam_ctx"
+			ok "included uapi/media/cam_defs.h in cam_context.h"
+		fi
+		if ! grep -q '^struct cam_dump_req_cmd;' "$cam_ctx"; then
+			sed -i '0,/^struct cam_context;$/s//struct cam_context;\nstruct cam_dump_req_cmd;/' "$cam_ctx"
+			grep -q '^struct cam_dump_req_cmd;' "$cam_ctx" \
+				|| die "cam_context.h: forward declaration anchor not found"
+			ok "forward-declared struct cam_dump_req_cmd in cam_context.h"
+		fi
+	fi
 	ok "SukiSU Linux 4.14 compatibility fixes applied"
 	endgroup
 }
