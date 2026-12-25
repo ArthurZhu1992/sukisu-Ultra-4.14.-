@@ -435,24 +435,56 @@ PY
 		sed -i '0,/^static int can_umount/s//static inline bool may_mount(void);\nstatic int can_umount/' "$ns"
 		ok "inserted may_mount() forward declaration in fs/namespace.c"
 	fi
-	# The Oplus camera tree builds with -DOP_8150_ADAPT, which makes its
-	# uapi/media/cam_defs.h include only cam_defs_op.h and drop struct
-	# cam_dump_req_cmd. cam_context.h then implicitly declares the tag twice
-	# (-Wvisibility) and cam_context.c's dump_dev definition conflicts with
-	# the header prototype. Include cam_defs.h for the non-OEM definition and
-	# forward-declare the tag for the OEM branch: camera code only passes
-	# pointers to it, so no layout is needed here.
+	# This Oplus camera tree is built with -DOP_8150_ADAPT. Its
+	# uapi/media/cam_defs.h then includes only cam_defs_op.h and drops struct
+	# cam_dump_req_cmd, so cam_context.h implicitly declared the tag twice
+	# (-Wvisibility, conflicting types for cam_context_handle_dump_dev) and
+	# cam_context_utils.c cannot dereference cmd (incomplete definition).
+	# Include cam_defs.h for the regular UAPI definition and, for the OEM
+	# build, add the same struct layout as cam_defs.h's non-OEM branch.
 	local cam_ctx="${KERNEL_DIR}/drivers/media/platform/msm/camera/cam_core/cam_context.h"
 	if [ -f "$cam_ctx" ]; then
 		if ! grep -q 'uapi/media/cam_defs.h' "$cam_ctx"; then
 			sed -i '0,/#include "cam_hw_mgr_intf.h"/s//#include "cam_hw_mgr_intf.h"\n#include <uapi\/media\/cam_defs.h>/' "$cam_ctx"
 			ok "included uapi/media/cam_defs.h in cam_context.h"
 		fi
-		if ! grep -q '^struct cam_dump_req_cmd;' "$cam_ctx"; then
-			sed -i '0,/^struct cam_context;$/s//struct cam_context;\nstruct cam_dump_req_cmd;/' "$cam_ctx"
-			grep -q '^struct cam_dump_req_cmd;' "$cam_ctx" \
-				|| die "cam_context.h: forward declaration anchor not found"
-			ok "forward-declared struct cam_dump_req_cmd in cam_context.h"
+		if ! grep -q '^struct cam_dump_req_cmd {$' "$cam_ctx"; then
+			python3 - "$cam_ctx" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+# Drop the forward declaration added by the previous compat iteration.
+text = text.replace("struct cam_dump_req_cmd;\n", "", 1)
+anchor = "/* Forward declarations */\nstruct cam_context;\n"
+if anchor not in text:
+    raise SystemExit("cam_context.h: forward declaration anchor not found")
+definition = """\
+#ifdef OP_8150_ADAPT
+/*
+ * OP_8150_ADAPT builds include only cam_defs_op.h from cam_defs.h, which
+ * lacks this struct. Keep the layout from cam_defs.h's non-OEM branch so
+ * cam_context_utils.c can dereference the dump command.
+ */
+struct cam_dump_req_cmd {
+\tint64_t issue_req_id;
+\tint32_t session_handle;
+\tint32_t link_hdl;
+\tint32_t dev_handle;
+\tint32_t error_type;
+\tuint32_t buf_handle;
+\tint32_t offset;
+\tuint32_t reserved;
+};
+#endif
+"""
+text = text.replace(anchor, anchor + definition, 1)
+path.write_text(text)
+PY
+			grep -q '^struct cam_dump_req_cmd {$' "$cam_ctx" \
+				|| die "cam_context.h: cam_dump_req_cmd definition not inserted"
+			ok "defined struct cam_dump_req_cmd for the OP_8150_ADAPT build in cam_context.h"
 		fi
 	fi
 	ok "SukiSU Linux 4.14 compatibility fixes applied"
