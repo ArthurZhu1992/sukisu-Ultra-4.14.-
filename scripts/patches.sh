@@ -504,6 +504,15 @@ PY
 		done
 		[ "$changed" -eq 0 ] || ok "rewrote AOSP-layout charger includes in ${changed} file(s)"
 	fi
+	# arm64 needs relative module CRCs: the absolute 32-bit relocation for
+	# __crc_* trips ld.lld (R_AARCH64_ABS32 ... recompile with -fPIC).
+	# MODULE_REL_CRCS is a hidden bool, so a defconfig entry is ignored;
+	# select it from the ARM64 symbol like other architectures do.
+	local arm64k="${KERNEL_DIR}/arch/arm64/Kconfig"
+	if [ -f "$arm64k" ] && ! grep -q 'select MODULE_REL_CRCS' "$arm64k"; then
+		sed -i '0,/^config ARM64$/s//config ARM64\n\tselect MODULE_REL_CRCS if MODVERSIONS/' "$arm64k"
+		ok "selected MODULE_REL_CRCS for arm64"
+	fi
 	ok "SukiSU Linux 4.14 compatibility fixes applied"
 	endgroup
 }
