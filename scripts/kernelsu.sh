@@ -85,6 +85,45 @@ ksu_install() {
 	group "Installing ${name}"
 	info "repository: ${repo}"
 
+	# The upstream 'builtin' head flip-flops between c776d8ab (new hook ABI,
+	# static ksu_vfs_read_hook) and 4bec532 (classic hook symbols). The 4.14
+	# manual hook patch only links against the classic one, and a bare-SHA
+	# checkout on Actions failed with "unable to read tree". Use the vendored
+	# 4bec532 snapshot checked into this repo instead of cloning upstream.
+	local vendored
+	vendored="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/third_party/sukisu"
+	if [ "$variant" = "sukisu-ultra" ] && [ -d "${vendored}/kernel" ]; then
+		info "using vendored SukiSU source (builtin @ 4bec532, classic hook ABI)"
+		rm -rf "${KERNEL_DIR}/${dir}"
+		mkdir -p "${KERNEL_DIR}/${dir}"
+		cp -a "${vendored}/." "${KERNEL_DIR}/${dir}/"
+		ln -sfn "$(realpath --relative-to="${KERNEL_DIR}/drivers" "${KERNEL_DIR}/${dir}/kernel")" \
+			"${KERNEL_DIR}/drivers/kernelsu"
+		if ! grep -q 'kernelsu' "${KERNEL_DIR}/drivers/Makefile"; then
+			printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >>"${KERNEL_DIR}/drivers/Makefile"
+		fi
+		if ! grep -q 'drivers/kernelsu/Kconfig' "${KERNEL_DIR}/drivers/Kconfig"; then
+			sed -i '/endmenu/i\source "drivers/kernelsu/Kconfig"' "${KERNEL_DIR}/drivers/Kconfig"
+		fi
+		[ -e "${KERNEL_DIR}/drivers/kernelsu" ] || die "kernelsu symlink was not created"
+		[ -f "${KERNEL_DIR}/${dir}/kernel/ksu_main.c" ] || die "vendored KernelSU/kernel/ksu_main.c missing"
+
+		export_env KSU_DIR "$dir"
+		export_env KSU_NAME "$name"
+		export_env KSU_REF_RESOLVED "vendored-4bec532"
+		export_env KSU_VERSION_LABEL "vendored-4bec532"
+		export_env KSU_COMMIT_COUNT 1
+		export_env KSU_SUSFS_BUNDLED_REFS "$susfs_refs"
+		export_env UPLOADNAME "-${name// /_}-vendored-4bec532"
+		ksu_resolve_hook_mode "${KSU_HOOK_MODE:-auto}" \
+			"$(kernel_version "$KERNEL_DIR" || echo 0.0)"
+		summary "| KernelSU variant | \`${name}\` |"
+		summary "| KernelSU ref | \`vendored builtin @ 4bec532\` |"
+		ok "SukiSU-Ultra vendored builtin @ 4bec532 installed"
+		endgroup
+		return 0
+	fi
+
 	# Decide which ref to check out.
 	local kver ref=$requested_ref
 	kver=$(kernel_version "$KERNEL_DIR" || echo "0.0")
