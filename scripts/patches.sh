@@ -487,6 +487,23 @@ PY
 			ok "defined struct cam_dump_req_cmd for the OP_8150_ADAPT build in cam_context.h"
 		fi
 	fi
+	# Oplus charger headers assume the AOSP source-tree layout, e.g.
+	#   ../../../../kernel/msm-4.14/drivers/power/supply/qcom/storm-watch.h
+	# from drivers/power/oplus/charger_ic/. This standalone kernel tree has
+	# no kernel/msm-4.14/ layer. The headers actually live in
+	# drivers/power/supply/qcom, so rewrite to the real relative path.
+	local charger_dir="${KERNEL_DIR}/drivers/power/oplus/charger_ic"
+	if [ -d "$charger_dir" ]; then
+		local changed=0 cf
+		for cf in "$charger_dir"/*.c "$charger_dir"/*.h; do
+			[ -f "$cf" ] || continue
+			if grep -q 'kernel/msm-4\.14/drivers/power/supply/qcom/' "$cf"; then
+				sed -i 's#\.\./\.\./\.\./\.\./kernel/msm-4\.14/drivers/power/supply/qcom/#../../supply/qcom/#g' "$cf"
+				changed=$((changed + 1))
+			fi
+		done
+		[ "$changed" -eq 0 ] || ok "rewrote AOSP-layout charger includes in ${changed} file(s)"
+	fi
 	ok "SukiSU Linux 4.14 compatibility fixes applied"
 	endgroup
 }
