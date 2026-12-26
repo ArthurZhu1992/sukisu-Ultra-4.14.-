@@ -79,6 +79,11 @@ PYFIX
 
 		if is_true "${ENABLE_SUSFS:-false}"; then
 			susfs_defconfig "$DEFCONFIG_PATH"
+		else
+			# SukiSU's Kconfig defaults KSU_SUSFS to y. Without the SUSFS
+			# source patch <linux/susfs.h> does not exist, so force the
+			# feature off unless ENABLE_SUSFS asked for it.
+			kconf_disable "$DEFCONFIG_PATH" CONFIG_KSU_SUSFS
 		fi
 
 		if is_true "${ENABLE_KPM:-false}"; then
