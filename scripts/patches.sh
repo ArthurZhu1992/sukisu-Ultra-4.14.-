@@ -513,6 +513,32 @@ PY
 		sed -i '0,/^config ARM64$/s//config ARM64\n\tselect MODULE_REL_CRCS if MODVERSIONS/' "$arm64k"
 		ok "selected MODULE_REL_CRCS for arm64"
 	fi
+	# kallsyms: record_relative_base() runs before optimize_token_table(),
+	# which drops invalid symbols via symbol_valid(). A low-address symbol
+	# that is dropped later (e.g. __crc_* / __efistub_*) can therefore pin
+	# relative_base near zero and make every real address overflow the
+	# 32-bit relative table ("relative symbol value ... out of range").
+	# Recompute the base after invalid symbols have been filtered out.
+	local kallsyms_c="${KERNEL_DIR}/scripts/kallsyms.c"
+	if [ -f "$kallsyms_c" ] && grep -q '^\trecord_relative_base();$' "$kallsyms_c"; then
+		if python3 - "$kallsyms_c" <<'PY'
+from pathlib import Path
+import sys
+
+p = Path(sys.argv[1])
+t = p.read_text()
+old = "\tif (base_relative)\n\t\trecord_relative_base();\n\tsort_symbols();\n\toptimize_token_table();\n\twrite_src();\n"
+new = "\tsort_symbols();\n\toptimize_token_table();\n\tif (base_relative)\n\t\trecord_relative_base();\n\twrite_src();\n"
+if old not in t:
+    raise SystemExit(1)
+p.write_text(t.replace(old, new, 1))
+PY
+		then
+			ok "moved kallsyms record_relative_base() after symbol filtering"
+		else
+			warn "kallsyms record_relative_base() anchor not found; left unchanged"
+		fi
+	fi
 	ok "SukiSU Linux 4.14 compatibility fixes applied"
 	endgroup
 }
