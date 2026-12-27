@@ -129,7 +129,12 @@ PYFIX
 	# A stable LOCALVERSION keeps artifact names predictable. Without this the
 	# tree appends "-dirty" as soon as any patch above touches a tracked file.
 	if [ -n "${KERNEL_NAME:-}" ]; then
-		kconf_set "$DEFCONFIG_PATH" CONFIG_LOCALVERSION "\"-${KERNEL_NAME}\""
+		# A config may pin CONFIG_LOCALVERSION explicitly (our device keeps
+		# "-perf+" so the vendor modules' vermagic still matches); only fall
+		# back to -${KERNEL_NAME} when it did not.
+		if ! printf '%s' "${EXTRA_DEFCONFIG:-}" | grep -q 'CONFIG_LOCALVERSION='; then
+			kconf_set "$DEFCONFIG_PATH" CONFIG_LOCALVERSION "\"-${KERNEL_NAME}\""
+		fi
 		if [ -f "${KERNEL_DIR}/scripts/setlocalversion" ]; then
 			sed -i 's/echo "\$res"/echo "\$res"/; s/-dirty//g' "${KERNEL_DIR}/scripts/setlocalversion"
 		fi

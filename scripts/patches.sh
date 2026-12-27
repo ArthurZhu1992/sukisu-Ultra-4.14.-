@@ -550,6 +550,16 @@ PY
 		sed -i 's/^\([[:space:]]*\)default !IA64 && !(TILE && 64BIT)$/\1default !IA64 \&\& !(TILE \&\& 64BIT) \&\& !ARM64/' "$initk"
 		ok "disabled KALLSYMS_BASE_RELATIVE default for arm64"
 	fi
+	# genksyms cannot generate a CRC for gsi_write_channel_scratch()'s
+	# signature (modpost: "version generation failed" -> undefined
+	# __crc_gsi_write_channel_scratch breaks vmlinux with MODVERSIONS=y).
+	# No vendor module on the device references this symbol, so just stop
+	# exporting it (the in-tree callers are unaffected).
+	local gsic="${KERNEL_DIR}/drivers/platform/msm/gsi/gsi.c"
+	if [ -f "$gsic" ] && grep -q '^EXPORT_SYMBOL(gsi_write_channel_scratch);$' "$gsic"; then
+		sed -i '/^EXPORT_SYMBOL(gsi_write_channel_scratch);$/d' "$gsic"
+		ok "dropped EXPORT_SYMBOL(gsi_write_channel_scratch) (genksyms cannot version it)"
+	fi
 	ok "SukiSU Linux 4.14 compatibility fixes applied"
 	endgroup
 }
