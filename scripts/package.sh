@@ -34,12 +34,12 @@ make_anykernel3() {
 	else
 		retry 3 git clone -q --depth=1 https://github.com/osm0sis/AnyKernel3 "$AK3" \
 			|| die "failed to clone AnyKernel3"
-		# This repository builds only for Pixel 4 (flame). Refuse every other
-		# device instead of producing a dangerously broad flashable package.
+		# Restrict the device check to the configured model (AK3_DEVICE),
+		# defaulting to the original Pixel 4 (flame) when unset.
+		local ak3_device=${AK3_DEVICE:-flame}
 		sed -i \
-			-e 's/^kernel.string=.*/kernel.string=SukiSU Ultra kernel for Pixel 4 (flame)/' \
-			-e 's/^device.name1=.*/device.name1=flame/' \
-			-e 's/^device.name[2-9]=.*/&/' \
+			-e "s/^kernel.string=.*/kernel.string=SukiSU Ultra kernel for ${ak3_device}/" \
+			-e "s/^device.name1=.*/device.name1=${ak3_device}/" \
 			"${AK3}/anykernel.sh"
 		for n in 2 3 4 5 6 7 8 9; do
 			sed -i "s/^device.name${n}=.*/device.name${n}=/" "${AK3}/anykernel.sh"
