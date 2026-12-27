@@ -539,6 +539,17 @@ PY
 			warn "kallsyms record_relative_base() anchor not found; left unchanged"
 		fi
 	fi
+	# This arm64 4.14 tree still fails at kallsyms time with
+	#   "relative symbol value 0xffffff8008080000 out of range in relative mode"
+	# (the 32-bit relative base is pinned far below _text). Use the 64-bit
+	# absolute address table for arm64 instead. KALLSYMS_BASE_RELATIVE is a
+	# hidden bool defaulting to y for every !IA64 && !TILE64, so flip that
+	# default for ARM64 only.
+	local initk="${KERNEL_DIR}/init/Kconfig"
+	if [ -f "$initk" ] && grep -qE '^[[:space:]]*default !IA64 && !\(TILE && 64BIT\)$' "$initk"; then
+		sed -i 's/^\([[:space:]]*\)default !IA64 && !(TILE && 64BIT)$/\1default !IA64 \&\& !(TILE \&\& 64BIT) \&\& !ARM64/' "$initk"
+		ok "disabled KALLSYMS_BASE_RELATIVE default for arm64"
+	fi
 	ok "SukiSU Linux 4.14 compatibility fixes applied"
 	endgroup
 }
