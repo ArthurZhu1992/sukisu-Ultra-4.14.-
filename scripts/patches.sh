@@ -520,7 +520,7 @@ PY
 	# 32-bit relative table ("relative symbol value ... out of range").
 	# Recompute the base after invalid symbols have been filtered out.
 	local kallsyms_c="${KERNEL_DIR}/scripts/kallsyms.c"
-	if [ -f "$kallsyms_c" ] && grep -q '^\trecord_relative_base();$' "$kallsyms_c"; then
+	if [ -f "$kallsyms_c" ] && grep -qE '^[[:space:]]*record_relative_base\(\);$' "$kallsyms_c"; then
 		if python3 - "$kallsyms_c" <<'PY'
 from pathlib import Path
 import sys
