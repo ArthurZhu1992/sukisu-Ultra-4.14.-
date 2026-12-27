@@ -560,6 +560,16 @@ PY
 		sed -i '/^EXPORT_SYMBOL(gsi_write_channel_scratch);$/d' "$gsic"
 		ok "dropped EXPORT_SYMBOL(gsi_write_channel_scratch) (genksyms cannot version it)"
 	fi
+	# The stock vendor modules carry "modversions" in their vermagic, but we
+	# build with CONFIG_MODVERSIONS=n (genksyms cannot version the gsi
+	# channel_scratch exports). With MODVERSIONS=n the CRC check is skipped;
+	# only the vermagic token differs, so emit it unconditionally to let
+	# check_modinfo() accept the vendor modules.
+	local vmagic="${KERNEL_DIR}/include/linux/vermagic.h"
+	if [ -f "$vmagic" ] && grep -q '^#define MODULE_VERMAGIC_MODVERSIONS ""$' "$vmagic"; then
+		sed -i 's/^#define MODULE_VERMAGIC_MODVERSIONS ""$/#define MODULE_VERMAGIC_MODVERSIONS "modversions "/' "$vmagic"
+		ok "spoofed modversions in vermagic (CONFIG_MODVERSIONS=n, vendor modules)"
+	fi
 	ok "SukiSU Linux 4.14 compatibility fixes applied"
 	endgroup
 }
